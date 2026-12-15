@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Christmas Tree Studio</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%84%3C/text%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <header id="topbar" class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3 8.6 8.6h1.9L7 13.6h2.1L5.4 18.8h13.2L14.9 13.6H17L13.5 8.6h1.9L12 3Z" />
+            <path d="M12 18.8V21" />
+          </svg>
+        </span>
+        <div class="brand-text">
+          <h1 data-i18n="brand.title">Christmas Tree Studio</h1>
+          <p data-i18n="brand.subtitle">Design it · Light it · Share it</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="btn-share" class="btn btn-primary" data-i18n-title="share.title" title="Copy a link that carries your whole tree">
+          <span data-i18n="share.button">Share my tree</span>
+        </button>
+        <button id="btn-viewer" class="btn btn-ghost icon-only" data-i18n-title="viewer.enter" data-i18n-aria="viewer.enter" title="Enter viewing mode" aria-label="Enter viewing mode">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </button>
+        <button id="btn-lang" class="btn btn-ghost" data-i18n-title="lang.switch" data-i18n="lang.button" title="Switch language">中文</button>
+        <button id="btn-panel-toggle" class="btn btn-ghost icon-only" data-i18n-title="panel.toggle" data-i18n-aria="panel.toggle" title="Toggle the designer panel" aria-label="Toggle the designer panel">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <aside id="panel" class="panel">
+      <div class="panel-scroll">
+        <section class="group">
+          <h2 data-i18n="panel.tree">Tree</h2>
+          <div class="field">
+            <label data-i18n="panel.shape">Shape</label>
+            <div class="chips" id="shape-chips"></div>
+          </div>
+          <div class="field">
+            <label data-i18n="panel.treeColor">Tree color</label>
+            <div class="swatches" id="tree-colors"></div>
+          </div>
+          <div class="field">
+            <label for="slider-height"><span data-i18n="panel.height">Height</span> <output id="out-height">1.00×</output></label>
+            <input id="slider-height" type="range" min="0.6" max="1.5" step="0.01" value="1" />
+          </div>
+          <div class="field">
+            <label for="slider-snow"><span data-i18n="panel.snow">Snow</span> <output id="out-snow">0%</output></label>
+            <input id="slider-snow" type="range" min="0" max="1" step="0.01" value="0" />
+          </div>
+        </section>
+
+        <section class="group">
+          <h2 data-i18n="panel.lights">Lights</h2>
+          <div class="field">
+            <label data-i18n="panel.lightMode">Color mode</label>
+            <div class="chips" id="lightmode-chips"></div>
+          </div>
+          <div class="field">
+            <label for="slider-count"><span data-i18n="panel.lightCount">Light count</span> <output id="out-count">180</output></label>
+            <input id="slider-count" type="range" min="40" max="360" step="10" value="180" />
+          </div>
+          <div class="field">
+            <label for="slider-glow"><span data-i18n="panel.glow">Glow</span> <output id="out-glow">100%</output></label>
+            <input id="slider-glow" type="range" min="0" max="1" step="0.01" value="1" />
+          </div>
+        </section>
+
+        <section class="group">
+          <h2 data-i18n="panel.ornaments">Ornaments</h2>
+          <div class="field">
+            <label for="slider-ornaments"><span data-i18n="panel.ornamentCount">Ornaments</span> <output id="out-ornaments">70</output></label>
+            <input id="slider-ornaments" type="range" min="0" max="140" step="2" value="70" />
+          </div>
+          <div class="field">
+            <label data-i18n="panel.ornamentPalette">Ornament palette</label>
+            <div class="swatches" id="ornament-palettes"></div>
+          </div>
+        </section>
+
+        <section class="group">
+          <h2 data-i18n="panel.topper">Topper</h2>
+          <div class="chips wide" id="topper-chips"></div>
+        </section>
+
+        <section class="group">
+          <h2 data-i18n="panel.atmosphere">Atmosphere</h2>
+          <div class="field">
+            <label data-i18n="panel.scene">Scene</label>
+            <div class="chips" id="scene-chips"></div>
+          </div>
+          <div class="field">
+            <label data-i18n="panel.falling">Falling</label>
+            <div class="chips" id="particle-chips"></div>
+          </div>
+          <div class="field">
+            <label data-i18n="panel.music">Music</label>
+            <div class="chips" id="music-chips"></div>
+            <div class="music-link">
+              <input id="music-url" type="url" inputmode="url" spellcheck="false"
+                data-i18n-ph="music.placeholder" placeholder="Paste an audio link (mp3, m4a, ogg…)" />
+              <button id="btn-music-url" class="chip" type="button" data-i18n="music.use">Use link</button>
+              <button id="btn-music-clear" class="chip icon-chip" type="button" data-i18n-title="music.clear" title="Back to the built-in carol">✕</button>
+            </div>
+            <p class="field-note" id="music-source-note">Built-in carol</p>
+          </div>
+        </section>
+      </div>
+
+      <div class="panel-footer">
+        <button id="btn-random" class="btn btn-accent" data-i18n="panel.random">Surprise me</button>
+        <button id="btn-reset" class="btn btn-ghost" data-i18n="panel.reset">Reset</button>
+      </div>
+    </aside>
+
+    <div id="preset-strip" class="preset-strip">
+      <button class="preset" data-preset="classic"><span data-i18n="preset.classic">Classic</span></button>
+      <button class="preset" data-preset="sakura"><span data-i18n="preset.sakura">Sakura Dream</span></button>
+      <button class="preset" data-preset="neon"><span data-i18n="preset.neon">Neon Rave</span></button>
+      <button class="preset" data-preset="winter"><span data-i18n="preset.winter">Silent Night</span></button>
+      <button class="preset" data-preset="gold"><span data-i18n="preset.gold">Golden Hour</span></button>
+    </div>
+
+    <div id="hint" class="hint" data-i18n="hint">Drag to orbit · Scroll to zoom</div>
+
+    <div id="viewer-ui" class="viewer-ui">
+      <button id="btn-viewer-exit" class="viewer-exit" data-i18n-title="viewer.exit" data-i18n-aria="viewer.exit">
+        <span data-i18n="viewer.exitHint">Esc · Exit viewing</span>
+      </button>
+    </div>
+
+    <div id="toast" class="toast" role="status"></div>
+    <div id="loader" class="loader">
+      <div class="loader-mark" aria-hidden="true">✦</div>
+      <p data-i18n="loader">Growing your tree…</p>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

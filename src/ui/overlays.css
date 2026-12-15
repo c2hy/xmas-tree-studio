@@ -1,0 +1,54 @@
+.preset-strip {
+  position: absolute; left: 22px; bottom: 22px;
+  display: flex; gap: 6px; flex-wrap: wrap; max-width: min(560px, calc(100vw - 400px));
+  z-index: 4;
+}
+.preset {
+  display: inline-flex; align-items: center; gap: 7px;
+  font: inherit; font-size: 11.5px; letter-spacing: 0.08em; padding: 8px 14px; border-radius: 999px; cursor: pointer;
+  color: var(--ink-dim);
+  background: rgba(8, 10, 20, 0.5);
+  border: 1px solid var(--hairline);
+  backdrop-filter: blur(12px);
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+.preset:hover { background: rgba(255, 255, 255, 0.06); color: var(--ink); border-color: var(--hairline-strong); }
+.preset.active {
+  color: var(--gold);
+  border-color: rgba(230, 199, 139, 0.5);
+  background: rgba(230, 199, 139, 0.08);
+}
+.toast {
+  position: absolute; left: 50%; top: 88px; transform: translate(-50%, -10px);
+  padding: 10px 18px; border-radius: 999px; font-size: 12.5px; letter-spacing: 0.03em;
+  color: var(--ink); font-weight: 500;
+  background: rgba(10, 12, 24, 0.85);
+  border: 1px solid rgba(230, 199, 139, 0.3);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(14px);
+  opacity: 0; pointer-events: none;
+  transition: all 0.3s cubic-bezier(0.2, 0.9, 0.2, 1);
+  z-index: 20;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.loader {
+  position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px;
+  background: radial-gradient(circle at 50% 40%, #0d1024, #03050c 70%);
+  z-index: 50; transition: opacity 0.6s ease, visibility 0.6s;
+}
+.loader.hide { opacity: 0; visibility: hidden; }
+.loader-mark {
+  font-size: 34px; line-height: 1; color: var(--gold);
+  animation: loader-pulse 1.8s ease-in-out infinite;
+}
+.loader p { margin: 0; color: var(--ink-faint); font-size: 10.5px; letter-spacing: 0.28em; text-transform: uppercase; }
+@keyframes loader-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.9) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.08) rotate(45deg); }
+}
+@media (max-width: 900px) {
+  .preset-strip { max-width: calc(100vw - 44px); bottom: auto; top: 84px; }
+}
+@media (max-width: 720px) {
+  .preset-strip { display: none; }
+}
