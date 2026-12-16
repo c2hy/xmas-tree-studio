@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "icon": "/yipa/icon.png?v=1",
+  "cover": "/yipa/cover.jpg?v=1",
+  "background": "/yipa/background.jpg?v=1",
+  "tagline": "挑一棵冰晶树，点亮它，再分享出去。",
+  "description": "挑一棵冰晶圣诞树：树形、树体颜色、高度、积雪、彩灯、挂饰和树顶都可以改，再选一处午夜、极光、黄昏或糖果乐园的场景，让雪或萤火落下来。\n拖动旋转、滚轮缩放，点「分享我的树」复制一个包含整棵树配置的链接——打开链接，看到的就是同一棵树。内置圣诞小曲，也可以粘贴自己的音频链接。\n不用安装，打开这个页面就能设计；分享链接前会检查你的 Yipa 账号是否已购买本作品。支持中英文。",
+  "locales": {
+    "en": {
+      "tagline": "Shape a crystal tree, light it, share it.",
+      "description": "Shape a crystal Christmas tree: pick the silhouette, crystal tint, height, frost, lights, ornaments and topper, then choose a midnight, aurora, sunset or candyland scene with falling snow or fireflies.\nDrag to orbit and scroll to zoom, then hit \"Share my tree\" to copy a link that carries the whole configuration — open it and the same tree is there. A carol is built in, or paste your own audio link.\nNo install: open the page and start designing. Sharing a link checks that your Yipa account owns this work. Works in Chinese and English."
+    }
+  },
+  "screenshots": [
+    "/yipa/shot-1.webp?v=1",
+    "/yipa/shot-2.webp?v=1",
+    "/yipa/shot-3.webp?v=1"
+  ],
+  "developer": {
+    "name": "Will.OPC"
+  },
+  "tags": [
+    {
+      "slug": "tree",
+      "name": "圣诞树"
+    },
+    {
+      "slug": "3d",
+      "name": "3D"
+    },
+    {
+      "slug": "design",
+      "name": "设计"
+    },
+    {
+      "slug": "share",
+      "name": "分享"
+    }
+  ],
+  "price": {
+    "kind": "paid",
+    "amountCents": 50,
+    "currency": "CNY"
+  }
+}

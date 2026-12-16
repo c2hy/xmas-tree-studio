@@ -2,7 +2,9 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#04060d" />
+    <meta name="color-scheme" content="dark" />
     <title>Christmas Tree Studio</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%84%3C/text%3E%3C/svg%3E" />
   </head>
@@ -24,8 +26,14 @@
         </div>
       </div>
       <div class="top-actions">
-        <button id="btn-share" class="btn btn-primary" data-i18n-title="share.title" title="Copy a link that carries your whole tree">
-          <span data-i18n="share.button">Share my tree</span>
+        <button id="btn-share" class="btn btn-primary" data-i18n-title="share.title" data-i18n-aria="share.button" title="Copy a link that carries your whole tree" aria-label="Share my tree">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="18" cy="5" r="2.6" />
+            <circle cx="6" cy="12" r="2.6" />
+            <circle cx="18" cy="19" r="2.6" />
+            <path d="m8.4 13.3 7.2 4.4M15.6 6.3 8.4 10.7" />
+          </svg>
+          <span class="btn-label" data-i18n="share.button">Share my tree</span>
         </button>
         <button id="btn-viewer" class="btn btn-ghost icon-only" data-i18n-title="viewer.enter" data-i18n-aria="viewer.enter" title="Enter viewing mode" aria-label="Enter viewing mode">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -42,7 +50,8 @@
       </div>
     </header>
 
-    <aside id="panel" class="panel">
+    <aside id="panel" class="panel" aria-label="Designer panel">
+      <div class="panel-grab" aria-hidden="true"><span></span></div>
       <div class="panel-scroll">
         <section class="group">
           <h2 data-i18n="panel.tree">Tree</h2>
@@ -87,6 +96,10 @@
             <input id="slider-ornaments" type="range" min="0" max="140" step="2" value="70" />
           </div>
           <div class="field">
+            <label data-i18n="panel.ornamentStyle">Ornament style</label>
+            <div class="chips" id="ornament-style-chips"></div>
+          </div>
+          <div class="field">
             <label data-i18n="panel.ornamentPalette">Ornament palette</label>
             <div class="swatches" id="ornament-palettes"></div>
           </div>
@@ -127,6 +140,15 @@
       </div>
     </aside>
 
+    <button id="btn-mobile-panel" class="mobile-panel-btn" type="button" aria-controls="panel">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 8h9M17 8h3M4 16h3M11 16h9" />
+        <circle cx="15" cy="8" r="2" />
+        <circle cx="9" cy="16" r="2" />
+      </svg>
+      <span data-i18n="panel.open">Customize</span>
+    </button>
+
     <div id="preset-strip" class="preset-strip">
       <button class="preset" data-preset="classic"><span data-i18n="preset.classic">Classic</span></button>
       <button class="preset" data-preset="sakura"><span data-i18n="preset.sakura">Sakura Dream</span></button>
@@ -135,11 +157,15 @@
       <button class="preset" data-preset="gold"><span data-i18n="preset.gold">Golden Hour</span></button>
     </div>
 
-    <div id="hint" class="hint" data-i18n="hint">Drag to orbit · Scroll to zoom</div>
+    <div id="hint" class="hint">
+      <span class="for-fine" data-i18n="hint">Drag to orbit · Scroll to zoom</span>
+      <span class="for-touch" data-i18n="hint.touch">Drag to orbit · Pinch to zoom</span>
+    </div>
 
     <div id="viewer-ui" class="viewer-ui">
       <button id="btn-viewer-exit" class="viewer-exit" data-i18n-title="viewer.exit" data-i18n-aria="viewer.exit">
-        <span data-i18n="viewer.exitHint">Esc · Exit viewing</span>
+        <span class="for-fine" data-i18n="viewer.exitHint">Esc · Exit viewing</span>
+        <span class="for-touch" data-i18n="viewer.exitHintTouch">Exit viewing</span>
       </button>
     </div>
 

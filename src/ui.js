@@ -1,5 +1,5 @@
 import {
-  SHAPES, TREE_COLORS, LIGHT_MODES, ORNAMENT_PALETTES, TOPPERS, SCENES, PARTICLES, MUSIC, PRESETS,
+  SHAPES, TREE_COLORS, LIGHT_MODES, ORNAMENT_STYLES, ORNAMENT_PALETTE_NAMES, TOPPERS, SCENES, PARTICLES, MUSIC, PRESETS,
 } from './config.js';
 import { t, getLang, setLang, onLangChange, applyStaticTranslations } from './i18n.js';
 
@@ -43,6 +43,7 @@ export function createUI(cfg, { onChange, onPreset, onRandom, onReset, onShare, 
   const musicChips = el('music-chips');
   const topperChips = el('topper-chips');
   const treeColors = el('tree-colors');
+  const ornamentStyles = el('ornament-style-chips');
   const ornamentPalettes = el('ornament-palettes');
   const height = el('slider-height');
   const snow = el('slider-snow');
@@ -71,6 +72,7 @@ export function createUI(cfg, { onChange, onPreset, onRandom, onReset, onShare, 
     makeChipRow(sceneChips, SCENES, cfg.scene, (v) => update({ scene: v }), (v) => chipLabel('scene', v));
     makeChipRow(particleChips, PARTICLES, cfg.particles, (v) => update({ particles: v }), (v) => chipLabel('particles', v));
     makeChipRow(musicChips, MUSIC, cfg.music, (v) => update({ music: v }), (v) => chipLabel('music', v));
+    makeChipRow(ornamentStyles, ORNAMENT_STYLES, cfg.ornamentStyle, (v) => update({ ornamentStyle: v }), (v) => chipLabel('ornamentStyle', v));
     makeChipRow(topperChips, TOPPERS, cfg.topper, (v) => update({ topper: v }), (v) => chipLabel('topper', v));
   }
 
@@ -88,7 +90,7 @@ export function createUI(cfg, { onChange, onPreset, onRandom, onReset, onShare, 
     }
 
     ornamentPalettes.innerHTML = '';
-    for (const name of ORNAMENT_PALETTES) {
+    for (const name of ORNAMENT_PALETTE_NAMES) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'swatch';
@@ -109,6 +111,7 @@ export function createUI(cfg, { onChange, onPreset, onRandom, onReset, onShare, 
     setActiveChip(sceneChips, cfg.scene);
     setActiveChip(particleChips, cfg.particles);
     setActiveChip(musicChips, cfg.music);
+    setActiveChip(ornamentStyles, cfg.ornamentStyle);
     setActiveChip(topperChips, cfg.topper);
     for (const s of treeColors.querySelectorAll('.swatch')) {
       s.classList.toggle('active', s.dataset.color.toLowerCase() === cfg.treeColor.toLowerCase());
@@ -178,6 +181,7 @@ export function createUI(cfg, { onChange, onPreset, onRandom, onReset, onShare, 
   el('btn-reset').addEventListener('click', onReset);
   el('btn-share').addEventListener('click', onShare);
   el('btn-panel-toggle').addEventListener('click', onPanelToggle);
+  el('btn-mobile-panel').addEventListener('click', onPanelToggle);
   el('btn-viewer').addEventListener('click', () => onViewer(true));
   el('btn-viewer-exit').addEventListener('click', () => onViewer(false));
   el('btn-lang').addEventListener('click', () => setLang(getLang() === 'en' ? 'zh' : 'en'));

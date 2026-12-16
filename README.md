@@ -8,7 +8,7 @@ link that carries the entire configuration.
 
 - [Three.js](https://threejs.org/) for the 3D scene, bloom post-processing and orbit controls
 - [Vite](https://vitejs.dev/) for dev server and bundling
-- No backend, no database, no tracking
+- No backend, no database, no tracking; sharing checks purchase through Yipa's API
 
 ## Getting started
 
@@ -26,6 +26,70 @@ Vercel, an S3 bucket, …).
 
 Import the repository in Vercel. The included `vercel.json` configures Vite
 builds with `npm run build` and publishes the generated `dist/` directory.
+
+Production is `https://xmas-tree-studio.willopc.com`.
+
+## Publishing to Yipa
+
+Yipa's registry stores only the link row; the icon, cover, background, copy and
+screenshots live on the site itself in `/.well-known/yipa.json`. Vite copies
+`public/` into `dist/`, so the manifest and artwork are deployed with the site:
+
+| File | Use | Size |
+| --- | --- | --- |
+| `public/yipa/icon.png` | square thumbnail | 1024×1024 |
+| `public/yipa/cover.jpg` | discovery card banner (cropped to ≈2.2:1) | 1600×1067 |
+| `public/yipa/background.jpg` | work detail header, no text | 1600×1200 |
+| `public/yipa/shot-1.webp` | screenshot: designer | 1080×675 |
+| `public/yipa/shot-2.webp` | screenshot: phone | 780×1688 |
+| `public/yipa/shot-3.webp` | screenshot: phone designer | 780×1688 |
+
+Change an image's content and bump its `?v=` in the manifest: Yipa caches
+images by URL. Check the deployed contract before touching the registry:
+
+```bash
+curl -fsS -o /dev/null -w '%{http_code} %{content_type}\n' \
+  https://xmas-tree-studio.willopc.com/.well-known/yipa.json
+curl -fsS -o /dev/null -w '%{http_code} %{content_type}\n' \
+  https://xmas-tree-studio.willopc.com/yipa/icon.png
+```
+
+Expect `200 application/json` and `200 image/png`. Registration is idempotent
+and lives in the `s1-srv` repository:
+
+```bash
+cd ../s1-srv
+npm run yipa:work -- --slug xmas-tree-studio --title "圣诞树工作室" \
+  --title-en "Christmas Tree Studio" --kind web \
+  --site-url https://xmas-tree-studio.willopc.com \
+  --launch-url https://xmas-tree-studio.willopc.com \
+  --price 5
+```
+
+`--price 5` is the one-time price in Yipa credits (¥0.5; the smallest top-up
+is the 60-credit `starter` pack). Omitting `--price` makes the work free again,
+so keep it in the registration command.
+
+Sharing is gated on purchase. Register the public OAuth client once (it must
+stay bound to the work, with the exact launch URL as its redirect URI):
+
+```bash
+cd ../s1-srv
+npm run yipa:oauth-client -- --client-id xmas-tree-studio \
+  --name "圣诞树工作室" --type public \
+  --redirect-uri https://xmas-tree-studio.willopc.com \
+  --scopes "openid,profile,offline_access,entitlements.read" \
+  --work xmas-tree-studio --website https://xmas-tree-studio.willopc.com
+```
+
+Yipa App opens this work in its in-app browser and appends a one-time
+`?yipa=<code>` handoff code. `src/yipa.js` redeems that code at
+`POST /v1/yipa/oauth/token`, removes it from the address bar, keeps the
+work-scoped tokens in `localStorage`, and checks `GET /v1/yipa/entitlements`
+whenever the person taps Share. Sharing only proceeds when the account has an
+active entitlement for `xmas-tree-studio`; otherwise the page explains whether
+the work needs to be bought or opened from Yipa. A direct web visitor without
+a Yipa handoff cannot share until they open the work from Yipa.
 
 ## Sharing
 
@@ -45,7 +109,9 @@ Old or malformed links fall back to the default tree instead of breaking.
 - **Tree**: a frosted ice-crystal sculpture (no pine needles) — three
   silhouettes, six crystal tints, height, frost dusting
 - **Lights**: six color modes, count, glow (drives bloom)
-- **Ornaments**: count and six palettes
+- **Ornaments**: count, six shapes (mixed, bauble, bell, candy cane,
+  snowflake, gift) and six palettes that change color, finish (lacquer, metal
+  or glass) and glow — not just a faint tint
 - **Topper**: star, angel, bauble or none
 - **Atmosphere**: four scenes (sky, fog, ground and lighting), falling snow or
   fireflies, and music: a synthesized carol (WebAudio, no audio files) or any

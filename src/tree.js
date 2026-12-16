@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {
   mulberry32, seedFromConfig, makeDotTexture,
-  SHAPE_PROFILE, LIGHT_PALETTES, ORNAMENT_PALETTES, TREE_H, TAU,
+  SHAPE_PROFILE, LIGHT_PALETTES, TREE_H, TAU,
 } from './scene.js';
+import { ORNAMENT_PALETTES, ORNAMENT_STYLES } from './config.js';
 
 const LIGHT_COUNT_PER_POINT = 1;
 // How each light mode is allowed to touch the tree. tint is the one hue the
@@ -100,6 +102,172 @@ function starGemGeometry(outer = 0.82, inner = 0.36, depth = 0.3, points = 5) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.computeVertexNormals();
   return geo;
+}
+
+const ORNAMENT_KINDS = ['bauble', 'bell', 'cane', 'flake', 'gift'];
+
+// A physical lacquer whose instanceColor also drives a soft emissive glow.
+// Standard metalness turned every ornament into a dark mirror, so palette
+// colours barely registered; keeping the finish mostly dielectric and adding
+// a little self-light makes a palette switch unmistakable. Each ornament gets
+// a phase so the glow breathes instead of flashing in unison.
+function ornamentMaterial(meta, { stripe = false, glow = meta.glow } = {}) {
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    roughness: meta.roughness,
+    metalness: meta.metalness,
+    clearcoat: 1,
+    clearcoatRoughness: 0.07,
+    envMapIntensity: 1.4,
+    iridescence: 0.1,
+    iridescenceIOR: 1.3,
+    side: stripe ? THREE.FrontSide : THREE.FrontSide,
+  });
+  mat.userData.uTime = { value: 0 };
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = mat.userData.uTime;
+    shader.uniforms.uOrnamentGlow = { value: glow };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vOrnPhase;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        #if defined( USE_INSTANCING )
+          // Derive the pulse phase from the instance position so every
+          // ornament breathes at its own pace without extra attributes.
+          vOrnPhase = dot(instanceMatrix[3].xyz, vec3(1.7, 2.3, 1.1));
+        #else
+          vOrnPhase = 0.0;
+        #endif`);
+    let frag = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform float uOrnamentGlow;\nvarying float vOrnPhase;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        #if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
+          float ornPulse = 0.82 + 0.18 * sin(uTime * 1.5 + vOrnPhase);
+          totalEmissiveRadiance += vColor.rgb * uOrnamentGlow * ornPulse;
+        #endif`);
+    if (stripe) {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vOrnUv;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOrnUv = uv;');
+      frag = frag
+        .replace('#include <common>', '#include <common>\nvarying vec2 vOrnUv;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          float ornStripe = smoothstep(0.4, 0.6, 0.5 + 0.5 * sin((vOrnUv.x * 7.0 + vOrnUv.y * 1.0) * 6.2831853));
+          diffuseColor.rgb = mix(vec3(0.94, 0.89, 0.8), diffuseColor.rgb * 1.15, ornStripe);`);
+    }
+    shader.fragmentShader = frag;
+  };
+  mat.customProgramCacheKey = () => (stripe ? 'ornament-stripe' : 'ornament-gloss');
+  return mat;
+}
+
+function makeBaubleBody() {
+  const geo = new THREE.SphereGeometry(1, 36, 24);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const angle = Math.atan2(z, x);
+    const flute = 1 + 0.035 * Math.cos(angle * 12) * (1 - y * y * 0.35);
+    pos.setXYZ(i, x * flute, y * 1.04, z * flute);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function makeBaubleTrim() {
+  return mergeGeometries([
+    new THREE.CylinderGeometry(0.24, 0.32, 0.24, 14).translate(0, 1.1, 0),
+    new THREE.TorusGeometry(0.16, 0.05, 8, 18).translate(0, 1.34, 0),
+    new THREE.TorusGeometry(1.04, 0.03, 6, 48).rotateX(Math.PI / 2),
+  ]);
+}
+
+function makeBellBody() {
+  const profile = [
+    [0.0, 1.02], [0.2, 0.98], [0.36, 0.88], [0.46, 0.68],
+    [0.53, 0.4], [0.63, 0.08], [0.78, -0.32], [0.99, -0.7],
+    [1.12, -0.86], [1.06, -0.93], [0.94, -0.8], [0.64, -0.44],
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+  return new THREE.LatheGeometry(profile, 36);
+}
+
+function makeBellTrim() {
+  return mergeGeometries([
+    new THREE.TorusGeometry(0.17, 0.05, 8, 18).translate(0, 1.18, 0),
+    new THREE.SphereGeometry(0.22, 16, 12).translate(0, -0.86, 0),
+    new THREE.TorusGeometry(1.09, 0.035, 6, 36).rotateX(Math.PI / 2).translate(0, -0.87, 0),
+  ]);
+}
+
+function makeCaneBody() {
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, -1.05, 0),
+    new THREE.Vector3(0, -0.35, 0),
+    new THREE.Vector3(0, 0.28, 0),
+    new THREE.Vector3(0.04, 0.64, 0),
+    new THREE.Vector3(0.25, 0.88, 0),
+    new THREE.Vector3(0.55, 0.9, 0),
+    new THREE.Vector3(0.76, 0.66, 0),
+    new THREE.Vector3(0.79, 0.35, 0),
+  ], false, 'catmullrom', 0.5);
+  return mergeGeometries([
+    new THREE.TubeGeometry(curve, 44, 0.16, 10, false),
+    new THREE.SphereGeometry(0.16, 12, 8).translate(0, -1.05, 0),
+    new THREE.SphereGeometry(0.16, 12, 8).translate(0.79, 0.35, 0),
+  ]);
+}
+
+function makeFlakeBody() {
+  const parts = [];
+  const bar = (cx, cy, length, width, depth, angle) => {
+    const g = new THREE.BoxGeometry(length, width, depth);
+    g.rotateZ(angle);
+    g.translate(cx, cy, 0);
+    parts.push(g);
+  };
+  for (let k = 0; k < 6; k++) {
+    const a = (k * Math.PI) / 3;
+    const dx = Math.cos(a);
+    const dy = Math.sin(a);
+    bar(dx * 0.52, dy * 0.52, 0.96, 0.14, 0.14, a);
+    for (const sign of [-1, 1]) {
+      const ba = a + sign * 0.95;
+      const bx = Math.cos(ba);
+      const by = Math.sin(ba);
+      const startR = 0.44;
+      const bl = 0.46;
+      bar(dx * startR + bx * bl * 0.45, dy * startR + by * bl * 0.45, bl, 0.105, 0.12, ba);
+    }
+  }
+  const hub = new THREE.CylinderGeometry(0.22, 0.22, 0.2, 6).rotateX(Math.PI / 2);
+  parts.push(hub);
+  return mergeGeometries(parts);
+}
+
+function makeGiftBody() {
+  return new RoundedBoxGeometry(0.86, 0.72, 0.86, 4, 0.09);
+}
+
+function makeGiftTrim() {
+  return mergeGeometries([
+    new THREE.BoxGeometry(0.18, 0.77, 0.9),
+    new THREE.BoxGeometry(0.9, 0.77, 0.18),
+    new THREE.TorusGeometry(0.16, 0.055, 8, 18).rotateZ(-0.35).translate(-0.15, 0.46, 0),
+    new THREE.TorusGeometry(0.16, 0.055, 8, 18).rotateZ(0.35).translate(0.15, 0.46, 0),
+    new THREE.SphereGeometry(0.085, 12, 8).translate(0, 0.4, 0),
+  ]);
+}
+
+function makeOrnamentParts(kind) {
+  switch (kind) {
+    case 'bauble': return { body: makeBaubleBody(), trim: makeBaubleTrim() };
+    case 'bell': return { body: makeBellBody(), trim: makeBellTrim() };
+    case 'cane': return { body: makeCaneBody() };
+    case 'flake': return { body: makeFlakeBody() };
+    case 'gift': return { body: makeGiftBody(), trim: makeGiftTrim() };
+    default: return { body: makeBaubleBody(), trim: makeBaubleTrim() };
+  }
 }
 
 export class Tree {
@@ -517,60 +685,88 @@ export class Tree {
 
   buildOrnaments(H) {
     const { cfg, rand } = this;
-    const crystal = this.crystalMode === true;
-    const count = Math.round(cfg.ornaments * (crystal ? 0.3 : 1));
+    const count = Math.round(cfg.ornaments * (this.crystalMode ? 0.38 : 1));
     if (count <= 0) return;
-    const palette = ORNAMENT_PALETTES[cfg.ornamentPalette].map((c) => new THREE.Color(c));
-    const geo = this.track(new THREE.SphereGeometry(1, 28, 20));
-    const mat = this.track(new THREE.MeshPhysicalMaterial(crystal
-      ? {
-          roughness: 0.09, metalness: 0.25,
-          clearcoat: 1, clearcoatRoughness: 0.07, envMapIntensity: 1.7,
-          iridescence: 0.6, iridescenceIOR: 1.3,
-        }
-      : {
-          roughness: 0.1, metalness: 0.9,
-          clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.8,
-        }));
-    const mesh = new THREE.InstancedMesh(geo, mat, count);
-    // Little gold hangers on top, so the baubles read as ornaments rather
-    // than floating spheres.
-    const capGeo = this.track(mergeGeometries([
-      new THREE.CylinderGeometry(0.17, 0.21, 0.16, 10).translate(0, 0.07, 0),
-      new THREE.TorusGeometry(0.08, 0.024, 6, 12).rotateX(Math.PI / 2).translate(0, 0.18, 0),
-    ]));
-    const capMat = this.track(new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: 1, roughness: 0.28 }));
-    const caps = new THREE.InstancedMesh(capGeo, capMat, count);
-    const m = new THREE.Matrix4();
-    const cm = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const s = new THREE.Vector3();
-    const p = new THREE.Vector3();
-    const color = new THREE.Color();
+    const paletteMeta = ORNAMENT_PALETTES[cfg.ornamentPalette] || ORNAMENT_PALETTES.candy;
+    const palette = paletteMeta.colors.map((c) => new THREE.Color(c));
+    const style = ORNAMENT_STYLES.includes(cfg.ornamentStyle) ? cfg.ornamentStyle : 'mix';
+    // Each shape reads differently at a distance, so the per-kind scale keeps
+    // their visual mass similar: flatter pieces (gift, flake) need a touch more.
+    const KIND_SCALE = { bauble: 0.9, bell: 0.95, cane: 1.08, flake: 1.02, gift: 1.28 };
+    const up = new THREE.Vector3(0, 1, 0);
+    const east = new THREE.Vector3(1, 0, 0);
+    const placements = [];
     for (let i = 0; i < count; i++) {
-      const h = 0.05 + Math.pow(rand(), 0.8) * 0.82;
+      const kind = style === 'mix' ? ORNAMENT_KINDS[Math.floor(rand() * ORNAMENT_KINDS.length)] : style;
+      const h = 0.055 + Math.pow(rand(), 0.8) * 0.79;
       const a = rand() * TAU;
-      const r = this.envelope(h) * (0.93 + rand() * 0.14);
-      const size = (0.15 + rand() * 0.15) * (crystal ? 0.5 : 1);
-      p.set(Math.cos(a) * r, h * H - size * 0.4, Math.sin(a) * r);
-      s.set(size, size * (1 + rand() * 0.15), size);
-      q.setFromAxisAngle(new THREE.Vector3(rand(), rand(), rand()).normalize(), rand() * TAU);
-      m.compose(p, q, s);
-      mesh.setMatrixAt(i, m);
-      cm.makeTranslation(p.x, p.y + s.y * 0.99, p.z);
-      cm.scale(s);
-      caps.setMatrixAt(i, cm);
-      color.copy(palette[i % palette.length]).offsetHSL((rand() - 0.5) * 0.04, 0, (rand() - 0.5) * 0.1);
-      if (crystal) color.lerp(new THREE.Color('#d5f6ff'), 0.45);
-      mesh.setColorAt(i, color);
+      const size = (0.16 + rand() * 0.06) * (KIND_SCALE[kind] || 1);
+      // The crystal shell writes depth, so keep the whole ornament just
+      // outside it instead of letting the transparent tiers slice it in half.
+      const r = this.envelope(h) * (1.02 + rand() * 0.06) + size * 0.85;
+      const p = new THREE.Vector3(Math.cos(a) * r, h * H - size * 0.15, Math.sin(a) * r);
+      const q = new THREE.Quaternion();
+      if (kind === 'flake' || kind === 'cane') {
+        // Flat pieces face away from the trunk so their silhouette reads from
+        // most orbit angles instead of turning into a thin edge.
+        q.setFromAxisAngle(up, Math.PI / 2 - a);
+        if (kind === 'flake') {
+          q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), rand() * TAU));
+        } else {
+          q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (rand() - 0.5) * 0.5));
+        }
+      } else if (kind === 'gift') {
+        q.setFromAxisAngle(up, a + (rand() - 0.5) * 1.2);
+        q.multiply(new THREE.Quaternion().setFromAxisAngle(east, (rand() - 0.5) * 0.32));
+      } else {
+        // Baubles and bells hang upright with a small random tilt.
+        q.setFromAxisAngle(up, rand() * TAU);
+        q.multiply(new THREE.Quaternion().setFromAxisAngle(east, (rand() - 0.5) * 0.22));
+      }
+      const scale = new THREE.Vector3(size, size * (0.95 + rand() * 0.12), size);
+      const tint = palette[i % palette.length].clone();
+      tint.offsetHSL((rand() - 0.5) * 0.03, 0.02, (rand() - 0.5) * 0.07);
+      placements.push({ kind, p, q, scale, tint });
     }
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    caps.instanceMatrix.needsUpdate = true;
-    const ornamentGroup = new THREE.Group();
-    ornamentGroup.add(mesh, caps);
-    this.group.add(ornamentGroup);
-    this.ornaments = ornamentGroup;
+
+    const trimMat = this.track(new THREE.MeshStandardMaterial({
+      color: 0xffd77a,
+      metalness: 0.92,
+      roughness: 0.22,
+      emissive: 0x6a4300,
+      emissiveIntensity: 0.38,
+    }));
+    const matrix = new THREE.Matrix4();
+    const group = new THREE.Group();
+    this.ornamentMaterials = [];
+    for (const kind of ORNAMENT_KINDS) {
+      const items = placements.filter((o) => o.kind === kind);
+      if (!items.length) continue;
+      const parts = makeOrnamentParts(kind);
+      const bodyGeo = this.track(parts.body);
+      const bodyMat = this.track(ornamentMaterial(paletteMeta, { stripe: kind === 'cane' }));
+      this.ornamentMaterials.push(bodyMat);
+      const body = new THREE.InstancedMesh(bodyGeo, bodyMat, items.length);
+      const trimGeo = parts.trim ? this.track(parts.trim) : null;
+      const trim = trimGeo ? new THREE.InstancedMesh(trimGeo, trimMat, items.length) : null;
+      // Cane stripes already carry their own cream bands; a metal trim would
+      // hide the hook, so only shapes with real caps/bows get trim geometry.
+      items.forEach((item, i) => {
+        matrix.compose(item.p, item.q, item.scale);
+        body.setMatrixAt(i, matrix);
+        body.setColorAt(i, item.tint);
+        if (trim) trim.setMatrixAt(i, matrix);
+      });
+      body.instanceMatrix.needsUpdate = true;
+      if (body.instanceColor) body.instanceColor.needsUpdate = true;
+      group.add(body);
+      if (trim) {
+        trim.instanceMatrix.needsUpdate = true;
+        group.add(trim);
+      }
+    }
+    this.group.add(group);
+    this.ornaments = group;
   }
 
   buildTopper(H) {
@@ -695,6 +891,9 @@ export class Tree {
 
   update(dt, time, camera) {
     this.time = time;
+    if (this.ornamentMaterials) {
+      for (const mat of this.ornamentMaterials) mat.userData.uTime.value = time;
+    }
     if (this.lightMaterial) this.lightMaterial.uniforms.uTime.value = time;
     if (this.dustMat) this.dustMat.uniforms.uTime.value = time;
     if (this.garlandWire) this.garlandWire.material.opacity = 0.1 + Math.sin(time * 1.3) * 0.02;

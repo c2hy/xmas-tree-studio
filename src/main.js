@@ -10,9 +10,106 @@ import { DEFAULT_CONFIG, PRESETS, normalizeConfig, randomConfig } from './config
 import { buildShareUrl, readConfigFromLocation } from './share.js';
 import { createUI, toast, hideLoader } from './ui.js';
 import { t } from './i18n.js';
+import { initYipa, checkPurchase } from './yipa.js';
+
+// Read and redeem Yipa's one-time handoff code before the address bar can be
+// copied into a share link.
+initYipa();
 
 const canvas = document.getElementById('scene');
 const app = new Scene(canvas);
+const panelEl = document.getElementById('panel');
+const compactQuery = window.matchMedia('(max-width: 720px), (orientation: landscape) and (max-height: 520px)');
+const landscapeQuery = window.matchMedia('(orientation: landscape) and (max-height: 520px)');
+
+// The designer panel is a bottom sheet on phones (closed at first so the tree
+// gets the whole screen) and a side panel on larger screens.
+if (compactQuery.matches) {
+  panelEl.classList.add('collapsed');
+  panelEl.inert = true;
+  document.getElementById('btn-panel-toggle').setAttribute('aria-expanded', 'false');
+} else {
+  document.body.classList.add('panel-open');
+  document.getElementById('btn-panel-toggle').setAttribute('aria-expanded', 'true');
+}
+
+function isPanelOpen() {
+  return !panelEl.classList.contains('collapsed');
+}
+
+function setPanelOpen(open) {
+  panelEl.classList.toggle('collapsed', !open);
+  panelEl.inert = !open;
+  document.body.classList.toggle('panel-open', open);
+  document.getElementById('btn-panel-toggle').setAttribute('aria-expanded', String(open));
+  updateFraming();
+}
+
+// Tell the scene how much of the screen overlays cover, so the tree is framed
+// in the free area instead of hiding behind the open sheet.
+function updateFraming() {
+  const inViewer = document.body.classList.contains('viewer');
+  if (!compactQuery.matches || inViewer) {
+    app.setOverlayInsets({ top: 0, bottom: 0, left: 0, right: 0 });
+    return;
+  }
+  const topbarBottom = Math.max(0, document.getElementById('topbar').getBoundingClientRect().bottom);
+  if (landscapeQuery.matches) {
+    // Landscape phones are short: keep the tree clear of the topbar and, when
+    // the panel is closed, the preset strip across the top.
+    const strip = document.getElementById('preset-strip');
+    const top = (isPanelOpen() ? topbarBottom : Math.max(topbarBottom, strip.getBoundingClientRect().bottom)) + 4;
+    const right = isPanelOpen() ? panelEl.offsetWidth + 10 : 0;
+    app.setOverlayInsets({ top, bottom: 4, left: 0, right });
+    return;
+  }
+  if (!isPanelOpen()) {
+    app.setOverlayInsets({ top: 0, bottom: 0, left: 0, right: 0 });
+    return;
+  }
+  app.setOverlayInsets({
+    top: topbarBottom + 6,
+    bottom: panelEl.offsetHeight + 4,
+    left: 0,
+    right: 0,
+  });
+}
+
+window.addEventListener('resize', updateFraming);
+window.addEventListener('orientationchange', () => setTimeout(updateFraming, 120));
+compactQuery.addEventListener('change', (e) => setPanelOpen(!e.matches));
+
+// Swipe the grab handle down to dismiss the mobile sheet.
+{
+  const grab = panelEl.querySelector('.panel-grab');
+  let startY = null;
+  let delta = 0;
+  let dragging = false;
+  grab?.addEventListener('pointerdown', (e) => {
+    if (!compactQuery.matches || landscapeQuery.matches || !isPanelOpen()) return;
+    startY = e.clientY;
+    delta = 0;
+    dragging = true;
+    grab.setPointerCapture?.(e.pointerId);
+    panelEl.style.transition = 'none';
+  });
+  grab?.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    delta = Math.max(0, e.clientY - startY);
+    panelEl.style.transform = `translateY(${delta}px)`;
+    panelEl.style.opacity = String(Math.max(0.35, 1 - delta / 320));
+  });
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    panelEl.style.transition = '';
+    panelEl.style.transform = '';
+    panelEl.style.opacity = '';
+    if (delta > Math.min(96, panelEl.offsetHeight * 0.24)) setPanelOpen(false);
+  };
+  grab?.addEventListener('pointerup', endDrag);
+  grab?.addEventListener('pointercancel', endDrag);
+}
 
 const music = new Music();
 music.onError = () => toast(t('toast.musicError'));
@@ -70,18 +167,17 @@ async function init() {
     },
     onShare: share,
     onViewer: setViewer,
-    onPanelToggle: () => {
-      document.getElementById('panel').classList.toggle('collapsed');
-    },
+    onPanelToggle: () => setPanelOpen(!isPanelOpen()),
   });
 
+  updateFraming();
   hideLoader();
 }
 
 let ui = null;
 
 function handleChange(patch) {
-  const structural = ['shape', 'treeColor', 'height', 'lightMode', 'lightCount', 'ornaments', 'ornamentPalette', 'topper'];
+  const structural = ['shape', 'treeColor', 'height', 'lightMode', 'lightCount', 'ornaments', 'ornamentStyle', 'ornamentPalette', 'topper'];
   const needsRebuild = Object.keys(patch).some((k) => structural.includes(k));
   if (patch.scene !== undefined) applyTheme();
   if (patch.particles !== undefined) particles.setKind(patch.particles);
@@ -178,6 +274,7 @@ let viewerIdle = null;
 function setViewer(on) {
   viewer = on;
   document.body.classList.toggle('viewer', on);
+  updateFraming();
   app.controls.autoRotateSpeed = on ? 1.1 : 0.6;
   clearTimeout(viewerIdle);
   document.body.classList.remove('awake');
@@ -208,8 +305,30 @@ document.addEventListener('fullscreenchange', () => {
   if (!document.fullscreenElement && viewer) setViewer(false);
 });
 
+let sharing = false;
+
 async function share() {
+  if (sharing) return;
+  sharing = true;
+  const button = document.getElementById('btn-share');
+  if (button) {
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+  }
   try {
+    const purchase = await checkPurchase();
+    if (purchase === 'unauthenticated') {
+      toast(t('toast.shareNeedsYipa'), 4600);
+      return;
+    }
+    if (purchase === 'not_purchased') {
+      toast(t('toast.shareNeedsPurchase'), 4600);
+      return;
+    }
+    if (purchase !== 'owned') {
+      toast(t('toast.shareCheckFailed'), 4200);
+      return;
+    }
     const url = await buildShareUrl(config);
     history.replaceState(null, '', url);
     try {
@@ -220,6 +339,12 @@ async function share() {
     }
   } catch {
     toast(t('toast.shareFailed'));
+  } finally {
+    sharing = false;
+    if (button) {
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+    }
   }
 }
 

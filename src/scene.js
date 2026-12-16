@@ -27,15 +27,6 @@ const LIGHT_PALETTES = {
   sparkle: [0xffffff, 0xfff4c2, 0xd8f4ff, 0xffe0f0],
 };
 
-const ORNAMENT_PALETTES = {
-  candy: [0xe23b3b, 0xffffff, 0xf2c94c],
-  gold: [0xffc23d, 0xb8860b, 0xffe9a8, 0x8b5a2b],
-  jewel: [0x7a2cff, 0x00b3a4, 0xc2185b, 0x1e88e5],
-  frost: [0xbfe3ff, 0xffffff, 0x9fc6e8, 0xe6f4ff],
-  rose: [0xff7fb5, 0xffc2d9, 0xfff0f6, 0xd94f8a],
-  mixed: [0xe23b3b, 0xffc23d, 0x35b2ff, 0xff7fb5, 0x7a5cff, 0xffffff],
-};
-
 const SCENE_PALETTES = {
   midnight: { top: '#04081c', mid: '#0d1840', bottom: '#0a1c3a', horizon: '#1d2a52', fog: '#1a2744', ground: '#22304f', hill: '#1a2748', pine: '#4f8a68', moon: 0xffffff },
   aurora: { top: '#030a20', mid: '#0f3358', bottom: '#0b2440', horizon: '#123a4a', fog: '#0a1a28', ground: '#1c3344', hill: '#12293c', pine: '#3f7a60', moon: 0xbfe8ff },
@@ -564,8 +555,13 @@ export class Scene {
     this.time = 0;
     this.disposables = [];
 
+    // Phones and tablets render fewer pixels and less MSAA; the crystal
+    // transmission pass is already half-res, so this keeps phones smooth.
+    this.coarsePointer = window.matchMedia('(pointer: coarse)').matches;
+    this.pixelRatioCap = this.coarsePointer ? 1.5 : 2;
+    this.insets = { top: 0, bottom: 0, left: 0, right: 0 };
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.pixelRatioCap));
     // The crystal tree's transmission pass is the one costly effect in the
     // scene: half-resolution keeps it at the same frame rate as before.
     this.renderer.transmissionResolutionScale = 0.5;
@@ -594,6 +590,8 @@ export class Scene {
     this.controls.enablePan = false;
     this.controls.autoRotate = true;
     this.controls.autoRotateSpeed = 0.6;
+    this.controls.rotateSpeed = this.coarsePointer ? 0.85 : 1;
+    this.controls.zoomSpeed = this.coarsePointer ? 0.8 : 1;
 
     this.setupEnvironment();
     this.setupLights();
@@ -795,7 +793,7 @@ export class Scene {
         uTime: { value: 0 },
         uTex: { value: this.starTexture },
         uColor: { value: new THREE.Color(0xdfe8ff) },
-        uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) },
+        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, this.pixelRatioCap) },
       },
       vertexShader: `
         attribute float aPhase; attribute float aSize; attribute float aTint;
@@ -1214,7 +1212,7 @@ export class Scene {
       uniforms: {
         uTime: { value: 0 },
         uTex: { value: this.starTexture },
-        uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) },
+        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, this.pixelRatioCap) },
       },
       vertexShader: `
         attribute float aPhase;
@@ -1407,7 +1405,7 @@ export class Scene {
     this.renderer.getDrawingBufferSize(size);
     const target = new THREE.WebGLRenderTarget(Math.max(size.x, 1), Math.max(size.y, 1), {
       type: THREE.HalfFloatType,
-      samples: 4,
+      samples: this.coarsePointer ? 2 : 4,
     });
     this.composer = new EffectComposer(this.renderer, target);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
@@ -1489,14 +1487,55 @@ export class Scene {
     this.composer.addPass(this.gradePass);
   }
 
+  // Overlay insets (open sheet, compact topbar) in CSS pixels; the camera
+  // frames the tree inside the uncovered part of the canvas.
+  setOverlayInsets(next) {
+    const n = {
+      top: Math.max(0, next.top || 0),
+      bottom: Math.max(0, next.bottom || 0),
+      left: Math.max(0, next.left || 0),
+      right: Math.max(0, next.right || 0),
+    };
+    const c = this.insets;
+    if (n.top === c.top && n.bottom === c.bottom && n.left === c.left && n.right === c.right) return;
+    Object.assign(c, n);
+    this.resize();
+  }
+
   resize() {
     const parent = this.canvas.parentElement || document.body;
-    const w = parent.clientWidth || window.innerWidth;
-    const h = parent.clientHeight || window.innerHeight;
+    const w = Math.max(parent.clientWidth || window.innerWidth, 1);
+    const h = Math.max(parent.clientHeight || window.innerHeight, 1);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.pixelRatioCap));
     this.camera.aspect = w / h;
+    const compact = window.matchMedia('(max-width: 720px), (orientation: landscape) and (max-height: 520px)').matches;
+    if (compact) {
+      const insets = this.insets;
+      const freeW = Math.max(w - insets.left - insets.right, w * 0.3);
+      const freeH = Math.max(h - insets.top - insets.bottom, h * 0.3);
+      const dist = Math.max(6, this.camera.position.distanceTo(this.controls.target));
+      // Widen the vertical FOV on narrow screens so the tree keeps its width,
+      // and widen further when a sheet covers part of the screen.
+      const tanW = (7.8 * w) / (2 * dist * this.camera.aspect * freeW);
+      const tanH = (8.2 * h) / (2 * dist * freeH);
+      const fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(Math.max(tanW, tanH))), 42, 76);
+      this.camera.fov = fov;
+      const offX = (insets.right - insets.left) / 2;
+      const offY = (insets.bottom - insets.top) / 2;
+      if (Math.abs(offX) > 0.5 || Math.abs(offY) > 0.5) {
+        this.camera.setViewOffset(w, h, offX, offY, w, h);
+      } else {
+        this.camera.clearViewOffset();
+      }
+    } else {
+      this.camera.fov = 42;
+      this.camera.clearViewOffset();
+    }
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
     this.composer.setSize(w, h);
+    if (this.starMat) this.starMat.uniforms.uPixelRatio.value = Math.min(window.devicePixelRatio || 1, this.pixelRatioCap);
+    if (this.yard?.sparkMat) this.yard.sparkMat.uniforms.uPixelRatio.value = Math.min(window.devicePixelRatio || 1, this.pixelRatioCap);
   }
 
   frame() {
@@ -1549,4 +1588,4 @@ export class Scene {
   }
 }
 
-export { mulberry32, seedFromConfig, makeDotTexture, makeSnowTexture, SHAPE_PROFILE, LIGHT_PALETTES, ORNAMENT_PALETTES, SCENE_PALETTES, TREE_H, TAU };
+export { mulberry32, seedFromConfig, makeDotTexture, makeSnowTexture, SHAPE_PROFILE, LIGHT_PALETTES, SCENE_PALETTES, TREE_H, TAU };
