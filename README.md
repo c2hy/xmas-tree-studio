@@ -38,8 +38,9 @@ screenshots live on the site itself in `/.well-known/yipa.json`. Vite copies
 | File | Use | Size |
 | --- | --- | --- |
 | `public/yipa/icon.png` | square thumbnail | 1024×1024 |
-| `public/yipa/cover.jpg` | discovery card banner (cropped to ≈2.2:1) | 1600×1067 |
-| `public/yipa/background.jpg` | work detail header, no text | 1600×1200 |
+| `public/yipa/banner.jpg` | catalog banner shared by discover and detail; tree and star stay in the middle safe band | 1600×900 |
+| `public/yipa/cover.jpg` | legacy manifest discovery card (cropped to ≈2.2:1) | 1600×1067 |
+| `public/yipa/background.jpg` | legacy manifest detail header, no text | 1600×1200 |
 | `public/yipa/shot-1.webp` | screenshot: designer | 1080×675 |
 | `public/yipa/shot-2.webp` | screenshot: phone | 780×1688 |
 | `public/yipa/shot-3.webp` | screenshot: phone designer | 780×1688 |
